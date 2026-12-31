@@ -94,7 +94,7 @@
 
   <div id="qr-chico"><img src="qr.svg" alt=""><span id="url-chica"></span></div>
   <div id="estado"></div>
-  <div id="ayuda">→ avanzar · ← volver · F pantalla completa · D puntos simulados · R repetir</div>
+  <div id="ayuda">→ avanzar · ← volver · F pantalla completa · D puntos simulados · R repetir · Shift+V vaciar la sala · Shift+U deshacer</div>
 </div>
 <button class="nav" id="ant" aria-label="Volver"></button>
 <button class="nav" id="sig" aria-label="Avanzar"></button>
@@ -142,7 +142,14 @@
   var anillos = [];            // pulsos que se dibujan cuando un punto llega o se activa
   var agentes = [];            // los puntos que se ven
   var porId = new Map();
-  var reales = new Map();      // todo lo recibido de la sala, aunque se esté mostrando la simulación
+  var reales = new Map();      // respuestas de la sala que se muestran
+  var todas = new Map();       // todo lo recibido, incluidas las que se ocultaron al vaciar
+  // Vaciar la sala (Shift+V) oculta en esta pantalla lo recibido hasta ese momento. No borra nada:
+  // la lista de ocultas vive en este navegador y Shift+U la deshace.
+  var CLAVE_OCULTAS = 'cf2027:ocultas:' + sala;
+  var ocultas = new Set();
+  try { ocultas = new Set(JSON.parse(localStorage.getItem(CLAVE_OCULTAS) || '[]')); } catch (e) {}
+  function guardarOcultas() { try { localStorage.setItem(CLAVE_OCULTAS, JSON.stringify(Array.from(ocultas))); } catch (e) {} }
   var modoDemo = false;
   var ahora = 0;               // segundos desde la carga
   var sucio = true;            // hay que recalcular posiciones
@@ -183,7 +190,8 @@
   function pintarEstado() {
     estadoEl.classList.toggle('alerta', modoDemo);
     if (modoDemo) estadoEl.textContent = 'PUNTOS SIMULADOS' + (reales.size ? ' · EN ROJO, ' + reales.size + (reales.size === 1 ? ' RESPUESTA REAL' : ' RESPUESTAS REALES') : '');
-    else estadoEl.textContent = (conexion === 'vivo' ? '● en vivo' : conexion === 'error' ? 'sin conexión' : 'conectando…') + ' · sala ' + sala;
+    else estadoEl.textContent = (conexion === 'vivo' ? '● en vivo' : conexion === 'error' ? 'sin conexión' : 'conectando…') + ' · sala ' + sala +
+      (ocultas.size ? ' · ' + ocultas.size + ' anteriores ocultas' : '');
   }
 
   function conectar() {
@@ -198,6 +206,8 @@
           if (c.type !== 'added') return;
           var d = c.doc.data();
           if (typeof d.lr !== 'number' || typeof d.est !== 'number') return;
+          todas.set(c.doc.id, d);
+          if (ocultas.has(c.doc.id)) return;
           reales.set(c.doc.id, d);
           agregar(c.doc.id, d, true, !primera);
         });
@@ -230,6 +240,21 @@
     colaDemo = generarDemo(n);
     if (deGolpe) { colaDemo.forEach(function (x) { agregar(x.id, x.d); }); colaDemo = []; }
     pintarEstado(); entrar(etapa);
+  }
+  // Rehace los puntos en pantalla a partir de `reales` (y de los simulados, si están activos).
+  function reconstruir() {
+    vaciar();
+    reales.forEach(function (d, id) { agregar(id, d, true); });
+    if (modoDemo) { colaDemo = []; generarDemo(Math.max(20, Math.min(4000, parseInt(params.get('demo'), 10) || 900))).forEach(function (x) { agregar(x.id, x.d); }); }
+    pintarEstado(); entrar(etapa);
+  }
+  function vaciarSala() {
+    todas.forEach(function (d, id) { ocultas.add(id); });
+    guardarOcultas(); reales = new Map(); reconstruir();
+  }
+  function deshacerVaciado() {
+    ocultas = new Set(); guardarOcultas();
+    reales = new Map(todas); reconstruir();
   }
   function desactivarDemo() {
     modoDemo = false; colaDemo = []; vaciar();
@@ -553,6 +578,8 @@
     else if (t === 'r' || t === 'R') entrar(etapa);
     else if (t === 'd') { if (modoDemo) desactivarDemo(); else activarDemo(false); }
     else if (t === 'D') { if (modoDemo) desactivarDemo(); else activarDemo(true); }
+    else if (t === 'V') vaciarSala();
+    else if (t === 'U') deshacerVaciado();
     else if (t >= '1' && t <= '6') entrar(parseInt(t, 10) - 1);
   });
   $('sig').addEventListener('click', function () { entrar(etapa + 1); });

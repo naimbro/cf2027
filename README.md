@@ -15,6 +15,9 @@ de umbrales.
 - `→` avanza, `←` vuelve, `R` repite la etapa, `F` pantalla completa, `1`–`6` salta a una etapa.
 - `D` cambia a puntos simulados (llegan de a poco) y `Shift+D` los carga de golpe. Es el respaldo
   si no hay señal; la pantalla lo avisa con la leyenda «PUNTOS SIMULADOS».
+- `Shift+V` vacía la sala: oculta en esta pantalla todo lo recibido hasta ese momento, para
+  partir de cero aunque alguien haya respondido antes. No borra nada, se recuerda aunque se
+  recargue la página (en ese navegador) y `Shift+U` lo deshace.
 - Etapas: entrada con QR, la sala, los umbrales, un evento, otro evento, el articulador.
 
 ## Salas
