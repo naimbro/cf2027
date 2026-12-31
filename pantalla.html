@@ -139,6 +139,7 @@
   }
 
   // ------------------------------------------------------------------ Agentes
+  var anillos = [];            // pulsos que se dibujan cuando un punto llega o se activa
   var agentes = [];            // los puntos que se ven
   var porId = new Map();
   var reales = new Map();      // todo lo recibido de la sala, aunque se esté mostrando la simulación
@@ -150,7 +151,7 @@
   // La respuesta es una categoría; dentro de la categoría el valor exacto se sortea.
   var RANGOS_UMBRAL = [[0, 0], [0.04, 0.22], [0.30, 0.60], [0.65, 0.92], [9, 9]];
 
-  function agregar(id, d) {
+  function agregar(id, d, real, conAnillo) {
     if (porId.has(id)) return;
     var r = azar(hash(id));
     var rango = RANGOS_UMBRAL[d.um] || RANGOS_UMBRAL[4];
@@ -163,6 +164,7 @@
       x: origen.x, y: origen.y, tx: origen.x, ty: origen.y,
       r: 0, tr: 8, alfa: 0, talfa: 0.9,
       col: COLOR_NEUTRO.slice(), tcol: COLOR_NEUTRO,
+      real: !!real,
       act: 0,                    // 0 quieto, 1 activo, 2 brasa (se activó y se apagó)
       desde: ahora + 0.05,
       vec: null
@@ -170,6 +172,7 @@
     agentes.push(a);
     porId.set(id, a);
     sucio = true;
+    if (conAnillo && anillos.length < 40) anillos.push({ a: a, t: ahora + 0.5, llegada: true });
   }
 
   function vaciar() { agentes = []; porId = new Map(); sucio = true; }
@@ -179,7 +182,7 @@
   var conexion = 'conectando';
   function pintarEstado() {
     estadoEl.classList.toggle('alerta', modoDemo);
-    if (modoDemo) estadoEl.textContent = 'PUNTOS SIMULADOS';
+    if (modoDemo) estadoEl.textContent = 'PUNTOS SIMULADOS' + (reales.size ? ' · EN ROJO, ' + reales.size + (reales.size === 1 ? ' RESPUESTA REAL' : ' RESPUESTAS REALES') : '');
     else estadoEl.textContent = (conexion === 'vivo' ? '● en vivo' : conexion === 'error' ? 'sin conexión' : 'conectando…') + ' · sala ' + sala;
   }
 
@@ -188,6 +191,7 @@
     Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-firestore.js')]).then(function (m) {
       var app = m[0].initializeApp({ projectId: CFG.proyecto, apiKey: CFG.apiKey, appId: CFG.appId });
       var db = m[1].getFirestore(app);
+      var primera = true;
       m[1].onSnapshot(m[1].collection(db, 'salas', sala, 'respuestas'), function (snap) {
         conexion = 'vivo';
         snap.docChanges().forEach(function (c) {
@@ -195,8 +199,9 @@
           var d = c.doc.data();
           if (typeof d.lr !== 'number' || typeof d.est !== 'number') return;
           reales.set(c.doc.id, d);
-          if (!modoDemo) agregar(c.doc.id, d);
+          agregar(c.doc.id, d, true, !primera);
         });
+        primera = false;
         pintarEstado();
       }, function () { conexion = 'error'; pintarEstado(); });
     }).catch(function () { conexion = 'error'; pintarEstado(); });
@@ -220,6 +225,7 @@
 
   function activarDemo(deGolpe) {
     modoDemo = true; vaciar();
+    reales.forEach(function (d, id) { agregar(id, d, true); });
     var n = Math.max(20, Math.min(4000, parseInt(params.get('demo'), 10) || 900));
     colaDemo = generarDemo(n);
     if (deGolpe) { colaDemo.forEach(function (x) { agregar(x.id, x.d); }); colaDemo = []; }
@@ -227,7 +233,7 @@
   }
   function desactivarDemo() {
     modoDemo = false; colaDemo = []; vaciar();
-    reales.forEach(function (d, id) { agregar(id, d); });
+    reales.forEach(function (d, id) { agregar(id, d, true); });
     pintarEstado(); entrar(etapa);
   }
 
@@ -302,7 +308,8 @@
         if (a.act === 1) { a.tcol = COLOR_ROJO; a.talfa = 1; }
         else if (a.act === 2) { a.tcol = COLOR_ROJO; a.talfa = 0.42; }
         else { a.tcol = COLOR_NEUTRO; a.talfa = 0.2; }
-      } else { a.tcol = COLOR_NEUTRO; a.talfa = 0.85; }
+      } else if (modoDemo && a.real) { a.tcol = COLOR_ROJO; a.talfa = 1; }
+      else { a.tcol = COLOR_NEUTRO; a.talfa = 0.85; }
     });
   }
 
@@ -313,7 +320,6 @@
   //    compás y necesita al menos dos de ellos (contagio complejo). No alcanza: nada.
   //  - Articulador: todos pasan a ver la cifra de toda la sala, amplificada. Cascada.
   var VECINOS = 8, LAZOS_LARGOS = 2;
-  var anillos = [];
   var sim = { chispas1: [], chispas2: [], megafono: 0 };
 
   function activar(a, conAnillo) {
@@ -497,11 +503,12 @@
 
     // Anillos al activarse
     ctx.strokeStyle = 'rgb(242,69,46)'; ctx.lineWidth = 2;
-    anillos = anillos.filter(function (o) { return ahora - o.t < 0.9; });
+    anillos = anillos.filter(function (o) { return ahora - o.t < (o.llegada ? 1.6 : 0.9); });
     anillos.forEach(function (o) {
-      var p = (ahora - o.t) / 0.9;
-      ctx.globalAlpha = 0.7 * (1 - p);
-      ctx.beginPath(); ctx.arc(o.a.x, o.a.y, o.a.r + 46 * p, 0, 6.2832); ctx.stroke();
+      if (ahora < o.t) return;
+      var p = (ahora - o.t) / (o.llegada ? 1.6 : 0.9);
+      ctx.globalAlpha = 0.8 * (1 - p);
+      ctx.beginPath(); ctx.arc(o.a.x, o.a.y, o.a.r + (o.llegada ? 90 : 46) * p, 0, 6.2832); ctx.stroke();
     });
     ctx.globalAlpha = 1;
   }
