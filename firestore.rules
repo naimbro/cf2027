@@ -1,0 +1,32 @@
+rules_version = '2';
+
+// Respuestas anónimas de la sala. Cada teléfono crea un solo documento y no puede
+// modificarlo ni borrarlo. No hay login ni ningún identificador de la persona.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function entero(d, campo, min, max) {
+      return d[campo] is int && d[campo] >= min && d[campo] <= max;
+    }
+
+    function respuestaValida(d) {
+      return d.keys().hasOnly(['lr', 'est', 'ia', 'um', 'v'])
+        && d.keys().hasAll(['lr', 'est', 'ia', 'um', 'v'])
+        && entero(d, 'lr', 0, 100)    // izquierda (0) a derecha (100)
+        && entero(d, 'est', 0, 100)   // desconfianza (0) a confianza (100) en quienes deciden
+        && entero(d, 'ia', 0, 3)      // uso de IA: 0 nunca ... 3 todos los días
+        && entero(d, 'um', 0, 4)      // umbral: 0 voy primero ... 4 no me sumaría
+        && d.v == 1;
+    }
+
+    match /salas/{sala}/respuestas/{id} {
+      allow read: if true;
+      allow create: if sala.size() <= 24 && id.size() <= 40 && respuestaValida(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

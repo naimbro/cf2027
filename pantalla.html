@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pantalla · Nada. Nada. Todo.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --fondo: #0E0F13; --papel: #F3EFE6; --rojo: #F2452E; --suave: #C9C5BA; --gris: #9A9CA6; --linea: #2A2C34; }
+  html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
+  body { font-family: 'Inter', Arial, sans-serif; color: var(--papel); }
+  #marco { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; background: var(--fondo); transform-origin: 0 0; overflow: hidden; }
+  #lienzo { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  h1, .titular { font-family: 'Bricolage Grotesque', Arial, sans-serif; font-weight: 800; margin: 0; }
+
+  .panel { position: absolute; left: 120px; top: 104px; width: 800px; opacity: 0; pointer-events: none; transition: opacity .45s; }
+  .panel.activo { opacity: 1; }
+  .ceja { font-size: 24px; font-weight: 600; letter-spacing: 4px; color: var(--rojo); margin: 0 0 32px; }
+  .grande { font-size: 96px; line-height: 1.04; letter-spacing: -2px; }
+  .medio { font-size: 72px; line-height: 1.06; letter-spacing: -1.5px; }
+  .texto { font-size: 34px; line-height: 1.35; color: var(--suave); margin: 40px 0 0; width: 720px; }
+
+  /* Entrada: QR y contador */
+  .fila-qr { display: flex; gap: 48px; align-items: flex-end; margin-top: 48px; }
+  .qr { width: 420px; height: 420px; border-radius: 12px; display: block; background: var(--papel); }
+  .cuenta .num { font-family: 'Bricolage Grotesque', Arial, sans-serif; font-weight: 800; font-size: 168px; line-height: .9; letter-spacing: -4px; font-variant-numeric: tabular-nums; }
+  .cuenta .cap { font-size: 30px; line-height: 1.25; color: var(--suave); margin-top: 12px; }
+  .url { font-family: 'Bricolage Grotesque', Arial, sans-serif; font-weight: 800; font-size: 46px; letter-spacing: -.5px; margin-top: 32px; }
+  .nota { font-size: 26px; color: var(--gris); margin-top: 10px; }
+
+  /* Simulación: las tres palabras del título */
+  .palabras { margin-top: 8px; }
+  .palabra { font-family: 'Bricolage Grotesque', Arial, sans-serif; font-weight: 800; font-size: 168px; line-height: 1; letter-spacing: -4px; opacity: 0; transform: translateY(24px); transition: opacity .5s, transform .5s; }
+  .palabra.visible { opacity: 1; transform: none; }
+  .palabra.roja { color: var(--rojo); }
+  .marcador { font-size: 34px; color: var(--suave); margin-top: 48px; font-variant-numeric: tabular-nums; }
+  .marcador b { color: var(--papel); font-weight: 600; }
+
+  /* QR chico para quienes llegan tarde */
+  #qr-chico { position: absolute; left: 120px; bottom: 56px; display: flex; align-items: center; gap: 20px; opacity: 0; transition: opacity .45s; }
+  #qr-chico.activo { opacity: 1; }
+  #qr-chico img { width: 104px; height: 104px; border-radius: 6px; background: var(--papel); }
+  #qr-chico span { font-size: 24px; color: var(--gris); }
+
+  #estado { position: absolute; right: 120px; bottom: 56px; font-size: 20px; color: #6B6E78; letter-spacing: 1px; text-align: right; }
+  #estado.alerta { color: var(--rojo); font-weight: 600; }
+
+  #ayuda { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 18px; color: #6B6E78; transition: opacity 1s; white-space: nowrap; }
+  #ayuda.oculta { opacity: 0; }
+
+  .nav { position: fixed; bottom: 0; width: 22%; height: 30%; background: transparent; border: 0; cursor: pointer; z-index: 5; }
+  #ant { left: 0; } #sig { right: 0; }
+</style>
+</head>
+<body>
+<div id="marco">
+  <canvas id="lienzo"></canvas>
+
+  <section class="panel" data-etapa="entrada">
+    <p class="ceja">CONGRESO FUTURO 2027</p>
+    <h1 class="grande">Escanea<br>y responde.</h1>
+    <div class="fila-qr">
+      <img class="qr" src="qr.svg" alt="Código QR">
+      <div class="cuenta"><div class="num" id="n-entrada">0</div><div class="cap">ya son<br>un punto</div></div>
+    </div>
+    <div class="url" id="url"></div>
+    <div class="nota">Cuatro preguntas. Anónimo. Menos de un minuto.</div>
+  </section>
+
+  <section class="panel" data-etapa="sala">
+    <p class="ceja">ESTA SALA</p>
+    <h1 class="grande"><span id="n-sala">0</span> puntos.<br>Uno por persona.</h1>
+    <p class="texto">De izquierda a derecha, la posición política. Arriba, quienes confían en los que deciden. Abajo, quienes no.</p>
+  </section>
+
+  <section class="panel" data-etapa="umbrales">
+    <p class="ceja">EL UMBRAL</p>
+    <h1 class="medio">¿Cuánta gente tendría que moverse antes que tú?</h1>
+    <p class="texto">La misma sala, ordenada por su respuesta.</p>
+  </section>
+
+  <section class="panel" data-etapa="sim">
+    <p class="ceja" id="ceja-sim">UN EVENTO</p>
+    <div class="palabras">
+      <div class="palabra" id="w1">Nada.</div>
+      <div class="palabra" id="w2">Nada.</div>
+      <div class="palabra roja" id="w3">Todo.</div>
+    </div>
+    <p class="marcador"><b id="n-activos">0</b> de <span id="n-total">0</span> se mueven</p>
+  </section>
+
+  <div id="qr-chico"><img src="qr.svg" alt=""><span id="url-chica"></span></div>
+  <div id="estado"></div>
+  <div id="ayuda">→ avanzar · ← volver · F pantalla completa · D puntos simulados · R repetir</div>
+</div>
+<button class="nav" id="ant" aria-label="Volver"></button>
+<button class="nav" id="sig" aria-label="Avanzar"></button>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CFG = window.SALA;
+  var sala = CFG.salaActual();
+  var params = new URLSearchParams(location.search);
+
+  // ------------------------------------------------------------------ Geometría
+  var W = 1920, H = 1080;
+  var P = { x: 1010, y: 116, s: 800 };              // plano del compás
+  var HIST = { x: 1000, w: 820, base: 900, alto: 640, cols: 5, hueco: 20 };
+  var QR_ORIGEN = { x: 330, y: 620 };               // de aquí "salen" los puntos en la entrada
+  var COLOR_NEUTRO = [243, 239, 230];
+  var COLOR_ROJO = [242, 69, 46];
+  var COLORES_UMBRAL = [[242, 69, 46], [245, 138, 58], [237, 201, 90], [111, 179, 200], [107, 110, 120]];
+
+  var marco = document.getElementById('marco');
+  var lienzo = document.getElementById('lienzo');
+  var ctx = lienzo.getContext('2d');
+  var calidad = 1;
+
+  function ajustar() {
+    var e = Math.min(innerWidth / W, innerHeight / H);
+    marco.style.transform = 'scale(' + e + ') translate(-50%, -50%)';
+    calidad = Math.max(1, Math.min(2, e * (window.devicePixelRatio || 1)));
+    lienzo.width = Math.round(W * calidad);
+    lienzo.height = Math.round(H * calidad);
+  }
+  addEventListener('resize', ajustar);
+  ajustar();
+
+  // ------------------------------------------------------------------ Azar reproducible
+  function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function azar(semilla) {
+    var a = semilla >>> 0;
+    return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+
+  // ------------------------------------------------------------------ Agentes
+  var agentes = [];            // los puntos que se ven
+  var porId = new Map();
+  var reales = new Map();      // todo lo recibido de la sala, aunque se esté mostrando la simulación
+  var modoDemo = false;
+  var ahora = 0;               // segundos desde la carga
+  var sucio = true;            // hay que recalcular posiciones
+
+  // Umbral de cada persona, como fracción de la sala que tendría que moverse antes.
+  // La respuesta es una categoría; dentro de la categoría el valor exacto se sortea.
+  var RANGOS_UMBRAL = [[0, 0], [0.04, 0.22], [0.30, 0.60], [0.65, 0.92], [9, 9]];
+
+  function agregar(id, d) {
+    if (porId.has(id)) return;
+    var r = azar(hash(id));
+    var rango = RANGOS_UMBRAL[d.um] || RANGOS_UMBRAL[4];
+    var origen = etapa === 0 ? QR_ORIGEN : { x: P.x + P.s / 2, y: P.y + P.s / 2 };
+    var a = {
+      id: id, lr: d.lr, est: d.est, ia: d.ia, um: d.um,
+      jx: (r() - 0.5) * 0.016, jy: (r() - 0.5) * 0.016,
+      th: rango[0] + (rango[1] - rango[0]) * r(),
+      orden: r(),
+      x: origen.x, y: origen.y, tx: origen.x, ty: origen.y,
+      r: 0, tr: 8, alfa: 0, talfa: 0.9,
+      col: COLOR_NEUTRO.slice(), tcol: COLOR_NEUTRO,
+      act: 0,                    // 0 quieto, 1 activo, 2 brasa (se activó y se apagó)
+      desde: ahora + 0.05,
+      vec: null
+    };
+    agentes.push(a);
+    porId.set(id, a);
+    sucio = true;
+  }
+
+  function vaciar() { agentes = []; porId = new Map(); sucio = true; }
+
+  // ------------------------------------------------------------------ Datos en vivo
+  var estadoEl = document.getElementById('estado');
+  var conexion = 'conectando';
+  function pintarEstado() {
+    estadoEl.classList.toggle('alerta', modoDemo);
+    if (modoDemo) estadoEl.textContent = 'PUNTOS SIMULADOS';
+    else estadoEl.textContent = (conexion === 'vivo' ? '● en vivo' : conexion === 'error' ? 'sin conexión' : 'conectando…') + ' · sala ' + sala;
+  }
+
+  function conectar() {
+    var v = '10.14.1', base = 'https://www.gstatic.com/firebasejs/' + v + '/';
+    Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-firestore.js')]).then(function (m) {
+      var app = m[0].initializeApp({ projectId: CFG.proyecto, apiKey: CFG.apiKey, appId: CFG.appId });
+      var db = m[1].getFirestore(app);
+      m[1].onSnapshot(m[1].collection(db, 'salas', sala, 'respuestas'), function (snap) {
+        conexion = 'vivo';
+        snap.docChanges().forEach(function (c) {
+          if (c.type !== 'added') return;
+          var d = c.doc.data();
+          if (typeof d.lr !== 'number' || typeof d.est !== 'number') return;
+          reales.set(c.doc.id, d);
+          if (!modoDemo) agregar(c.doc.id, d);
+        });
+        pintarEstado();
+      }, function () { conexion = 'error'; pintarEstado(); });
+    }).catch(function () { conexion = 'error'; pintarEstado(); });
+  }
+
+  // ------------------------------------------------------------------ Puntos simulados (respaldo)
+  var colaDemo = [];
+  function generarDemo(n) {
+    var r = azar(20270113), salida = [];
+    function normal(m, s) { var u = 0; for (var i = 0; i < 6; i++) u += r(); return m + s * (u - 3) / 0.7071; }
+    function tope(v) { return Math.max(0, Math.min(100, Math.round(v))); }
+    function categoria(p) { var u = r(), c = 0; for (var i = 0; i < p.length; i++) { c += p[i]; if (u < c) return i; } return p.length - 1; }
+    for (var i = 0; i < n; i++) {
+      var g = r(), lr = g < 0.3 ? normal(27, 11) : g < 0.6 ? normal(73, 11) : normal(50, 13);
+      lr = tope(lr);
+      var est = tope(normal(33 + 14 * (1 - Math.abs(lr - 50) / 50), 18));
+      salida.push({ id: 'demo' + i, d: { lr: lr, est: est, ia: categoria([0.08, 0.2, 0.37, 0.35]), um: categoria([0.11, 0.30, 0.29, 0.17, 0.13]) } });
+    }
+    return salida;
+  }
+
+  function activarDemo(deGolpe) {
+    modoDemo = true; vaciar();
+    var n = Math.max(20, Math.min(4000, parseInt(params.get('demo'), 10) || 900));
+    colaDemo = generarDemo(n);
+    if (deGolpe) { colaDemo.forEach(function (x) { agregar(x.id, x.d); }); colaDemo = []; }
+    pintarEstado(); entrar(etapa);
+  }
+  function desactivarDemo() {
+    modoDemo = false; colaDemo = []; vaciar();
+    reales.forEach(function (d, id) { agregar(id, d); });
+    pintarEstado(); entrar(etapa);
+  }
+
+  // ------------------------------------------------------------------ Etapas
+  var ETAPAS = ['entrada', 'sala', 'umbrales', 'evento1', 'evento2', 'articulador'];
+  var etapa = 0, inicioEtapa = 0, agenda = [];
+  var alfaPlano = 1, alfaHist = 0;
+  var infoHist = null;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function programar(t, fn) {
+    agenda.push({ t: inicioEtapa + t, fn: fn });
+    agenda.sort(function (p, q) { return p.t - q.t; });
+  }
+
+  function entrar(n) {
+    etapa = Math.max(0, Math.min(ETAPAS.length - 1, n));
+    inicioEtapa = ahora; agenda = [];
+    var nombre = ETAPAS[etapa], esSim = etapa >= 3;
+    document.querySelectorAll('.panel').forEach(function (p) {
+      p.classList.toggle('activo', p.dataset.etapa === (esSim ? 'sim' : nombre));
+    });
+    $('qr-chico').classList.toggle('activo', etapa >= 1);
+    sucio = true;
+    agentes.forEach(function (a) { a.desde = ahora + a.orden * 0.5; });
+    if (esSim) prepararSim(); else agentes.forEach(function (a) { a.act = 0; });
+  }
+
+  // ------------------------------------------------------------------ Disposición de los puntos
+  function radioBase() { return Math.max(4.5, Math.min(13, 260 / Math.sqrt(agentes.length + 20))); }
+
+  function disponer() {
+    sucio = false;
+    var n = agentes.length, rb = radioBase(), i, a;
+    if (ETAPAS[etapa] === 'umbrales') {
+      var anchoCol = (HIST.w - HIST.hueco * (HIST.cols - 1)) / HIST.cols;
+      var grupos = [[], [], [], [], []];
+      for (i = 0; i < n; i++) grupos[agentes[i].um].push(agentes[i]);
+      var maximo = Math.max.apply(null, grupos.map(function (g) { return g.length; }));
+      var r = rb;                                  // achicar el punto hasta que la columna más alta quepa
+      while (r > 2) {
+        var porFila = Math.max(1, Math.floor(anchoCol / (2 * r + 2)));
+        if (Math.ceil(maximo / porFila) * (2 * r + 2) <= HIST.alto) break;
+        r -= 0.25;
+      }
+      var paso = 2 * r + 2, pf = Math.max(1, Math.floor(anchoCol / paso));
+      infoHist = { cols: [], total: n };
+      grupos.forEach(function (g, c) {
+        g.sort(function (p, q) { return p.orden - q.orden; });
+        var x0 = HIST.x + c * (anchoCol + HIST.hueco) + (anchoCol - pf * paso) / 2 + paso / 2;
+        g.forEach(function (ag, k) {
+          ag.tx = x0 + (k % pf) * paso; ag.ty = HIST.base - paso / 2 - Math.floor(k / pf) * paso; ag.tr = r;
+        });
+        infoHist.cols.push({ cx: HIST.x + c * (anchoCol + HIST.hueco) + anchoCol / 2, n: g.length, alto: Math.ceil(g.length / pf) * paso });
+      });
+    } else {
+      for (i = 0; i < n; i++) {
+        a = agentes[i];
+        a.tx = P.x + P.s * Math.max(0.012, Math.min(0.988, a.lr / 100 + a.jx));
+        a.ty = P.y + P.s * Math.max(0.012, Math.min(0.988, 1 - a.est / 100 + a.jy));
+        a.tr = rb;
+      }
+    }
+    colorear();
+  }
+
+  function colorear() {
+    var nombre = ETAPAS[etapa];
+    agentes.forEach(function (a) {
+      if (nombre === 'umbrales') { a.tcol = COLORES_UMBRAL[a.um]; a.talfa = 0.95; }
+      else if (etapa >= 3) {
+        if (a.act === 1) { a.tcol = COLOR_ROJO; a.talfa = 1; }
+        else if (a.act === 2) { a.tcol = COLOR_ROJO; a.talfa = 0.42; }
+        else { a.tcol = COLOR_NEUTRO; a.talfa = 0.2; }
+      } else { a.tcol = COLOR_NEUTRO; a.talfa = 0.85; }
+    });
+  }
+
+  // ------------------------------------------------------------------ Simulación de umbrales
+  // PRIMERA VERSIÓN. Regla única: cada persona se mueve cuando la proporción de gente que
+  // percibe moviéndose alcanza su umbral. Lo que cambia entre etapas es qué percibe.
+  //  - Evento: unos pocos de umbral cero reaccionan. Cada persona solo ve a sus vecinos del
+  //    compás y necesita al menos dos de ellos (contagio complejo). No alcanza: nada.
+  //  - Articulador: todos pasan a ver la cifra de toda la sala, amplificada. Cascada.
+  var VECINOS = 8, LAZOS_LARGOS = 2;
+  var anillos = [];
+  var sim = { chispas1: [], chispas2: [], megafono: 0 };
+
+  function activar(a, conAnillo) {
+    if (a.act === 1) return;
+    a.act = 1; a.tcol = COLOR_ROJO; a.talfa = 1;
+    if (conAnillo) anillos.push({ a: a, t: ahora });
+  }
+
+  function calcularVecinos() {
+    var n = agentes.length, r = azar(7 + n), i, j, m;
+    var K = Math.min(VECINOS, n - 1);
+    for (i = 0; i < n; i++) {
+      // Los K más cercanos en el compás, por inserción (evita ordenar toda la sala por persona).
+      var a = agentes[i], ax = a.lr + a.jx * 100, ay = a.est + a.jy * 100;
+      var dist = [], idx = [];
+      for (j = 0; j < n; j++) {
+        if (j === i) continue;
+        var b = agentes[j], dx = ax - b.lr - b.jx * 100, dy = ay - b.est - b.jy * 100, d = dx * dx + dy * dy;
+        if (dist.length === K && d >= dist[K - 1]) continue;
+        m = dist.length < K ? dist.length : K - 1;
+        while (m > 0 && dist[m - 1] > d) { dist[m] = dist[m - 1]; idx[m] = idx[m - 1]; m--; }
+        dist[m] = d; idx[m] = j;
+      }
+      a.vec = idx.map(function (q) { return agentes[q]; });
+      for (j = 0; j < LAZOS_LARGOS && n > VECINOS + 2; j++) a.vec.push(agentes[Math.floor(r() * n)]);
+    }
+  }
+
+  // Una ronda de contagio local. Devuelve a quiénes les toca moverse.
+  function rondaLocal() {
+    var nuevos = [];
+    agentes.forEach(function (a) {
+      if (a.act === 1 || !a.vec || a.th > 1) return;
+      var k = 0; a.vec.forEach(function (v) { if (v.act === 1) k++; });
+      if (k >= Math.max(2, Math.ceil(a.th * a.vec.length))) nuevos.push(a);
+    });
+    return nuevos;
+  }
+
+  // Simula la cascada global sin dibujarla. Devuelve la lista de rondas.
+  function cascadaGlobal(megafono) {
+    var n = agentes.length, activos = new Set(), rondas = [], i;
+    var primera = agentes.filter(function (a) { return a.th === 0; });
+    primera.forEach(function (a) { activos.add(a); });
+    rondas.push(primera);
+    for (i = 0; i < 40; i++) {
+      var f = activos.size / n + megafono;
+      var nuevos = agentes.filter(function (a) { return !activos.has(a) && a.th <= f; });
+      if (!nuevos.length) break;
+      nuevos.forEach(function (a) { activos.add(a); });
+      rondas.push(nuevos);
+    }
+    return { rondas: rondas, final: activos.size };
+  }
+
+  function prepararSim() {
+    var n = agentes.length;
+    anillos = [];
+    $('n-total').textContent = n;
+    agentes.forEach(function (a) { a.act = 0; });
+    if (n < 3) { colorear(); return; }
+    calcularVecinos();
+
+    // El evento toca a unos pocos de los que irían primero.
+    var ceros = agentes.filter(function (a) { return a.th === 0; }).sort(function (p, q) { return p.orden - q.orden; });
+    if (!ceros.length) ceros = agentes.slice().sort(function (p, q) { return p.th - q.th; }).slice(0, 4);
+    var cuantas = Math.max(2, Math.min(Math.floor(ceros.length / 2), Math.round(0.012 * n)));
+    sim.chispas1 = ceros.slice(0, cuantas);
+    sim.chispas2 = ceros.slice(cuantas, cuantas * 2);
+
+    var nombre = ETAPAS[etapa];
+    $('ceja-sim').textContent = nombre === 'evento1' ? 'UN EVENTO' : nombre === 'evento2' ? 'OTRO EVENTO' : 'ALGUIEN LO ARTICULA';
+    $('w1').classList.toggle('visible', nombre !== 'evento1');
+    $('w2').classList.toggle('visible', nombre === 'articulador');
+    $('w3').classList.remove('visible');
+
+    if (nombre !== 'evento1') sim.chispas1.forEach(function (a) { a.act = 2; });
+    if (nombre === 'articulador') sim.chispas2.forEach(function (a) { a.act = 2; });
+    colorear();
+
+    if (nombre === 'articulador') correrArticulador();
+    else correrEvento(nombre === 'evento1' ? sim.chispas1 : sim.chispas2, nombre === 'evento1' ? 'w1' : 'w2');
+  }
+
+  function correrEvento(chispas, palabra) {
+    var tope = chispas.length * 2;                 // seguro de escenario: el evento no debe prender la sala
+    chispas.forEach(function (a, i) { programar(1.3 + 1.4 * i / chispas.length, function () { activar(a, true); }); });
+    var extra = 0;
+    [3.2, 3.9, 4.6].forEach(function (t) {
+      programar(t, function () {
+        rondaLocal().forEach(function (a) { if (extra < tope) { extra++; activar(a, true); } });
+      });
+    });
+    programar(6.0, function () {
+      agentes.forEach(function (a) { if (a.act === 1) { a.act = 2; } });
+      colorear();
+    });
+    programar(6.6, function () { $(palabra).classList.add('visible'); });
+  }
+
+  function correrArticulador() {
+    var n = agentes.length;
+    var posibles = agentes.filter(function (a) { return a.th <= 1; }).length;
+    // El megáfono es cuánto más grande hace ver el articulador al movimiento. Se usa el
+    // mínimo que lleva la cascada a casi todos los que podrían sumarse.
+    var m = 0, res = cascadaGlobal(0);
+    while (res.final < 0.9 * posibles && m < 0.6) { m += 0.02; res = cascadaGlobal(m); }
+    sim.megafono = m;
+    var t = 1.4;
+    res.rondas.forEach(function (ronda) {
+      var dur = Math.min(1.1, 0.35 + ronda.length / 400);
+      ronda.forEach(function (a) { programar(t + a.orden * dur, function () { activar(a, ronda.length < 260); }); });
+      t += dur + 0.55;
+    });
+    programar(t + 0.4, function () { $('w3').classList.add('visible'); });
+  }
+
+  // ------------------------------------------------------------------ Dibujo
+  function texto(s, x, y, tam, color, alfa, alinear, peso, familia, espaciado) {
+    ctx.globalAlpha = alfa;
+    ctx.fillStyle = color;
+    ctx.font = (peso || 600) + ' ' + tam + 'px ' + (familia || "'Inter', Arial, sans-serif");
+    ctx.textAlign = alinear || 'left';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = (espaciado || 0) + 'px';
+    ctx.fillText(s, x, y);
+  }
+
+  function dibujar(dt) {
+    ctx.setTransform(calidad, 0, 0, calidad, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    var k = 1 - Math.exp(-dt / 0.22), kc = 1 - Math.exp(-dt / 0.3);
+    var enHist = ETAPAS[etapa] === 'umbrales';
+    alfaPlano += ((enHist ? 0 : 1) - alfaPlano) * kc;
+    alfaHist += ((enHist ? 1 : 0) - alfaHist) * kc;
+
+    // Plano del compás
+    if (alfaPlano > 0.01) {
+      ctx.globalAlpha = alfaPlano; ctx.strokeStyle = '#2A2C34'; ctx.lineWidth = 2;
+      ctx.strokeRect(P.x, P.y, P.s, P.s);
+      ctx.lineWidth = 1.5; ctx.beginPath();
+      ctx.moveTo(P.x + P.s / 2, P.y); ctx.lineTo(P.x + P.s / 2, P.y + P.s);
+      ctx.moveTo(P.x, P.y + P.s / 2); ctx.lineTo(P.x + P.s, P.y + P.s / 2); ctx.stroke();
+      texto('IZQUIERDA', P.x, P.y + P.s + 44, 22, '#9A9CA6', alfaPlano, 'left', 600, null, 3);
+      texto('DERECHA', P.x + P.s, P.y + P.s + 44, 22, '#9A9CA6', alfaPlano, 'right', 600, null, 3);
+      texto('CONFÍA EN QUIENES DECIDEN', P.x + P.s / 2, P.y - 22, 22, '#9A9CA6', alfaPlano, 'center', 600, null, 3);
+      texto('DESCONFÍA', P.x + P.s / 2, P.y + P.s + 44, 22, '#9A9CA6', alfaPlano, 'center', 600, null, 3);
+    }
+
+    // Columnas de umbral
+    if (alfaHist > 0.01 && infoHist) {
+      ctx.globalAlpha = alfaHist; ctx.strokeStyle = '#2A2C34'; ctx.lineWidth = 2; ctx.beginPath();
+      ctx.moveTo(HIST.x, HIST.base + 8); ctx.lineTo(HIST.x + HIST.w, HIST.base + 8); ctx.stroke();
+      infoHist.cols.forEach(function (c, i) {
+        var pct = infoHist.total ? Math.round(100 * c.n / infoHist.total) : 0;
+        var col = 'rgb(' + COLORES_UMBRAL[i].join(',') + ')';
+        texto(pct + ' %', c.cx, HIST.base - c.alto - 22, 44, col, alfaHist, 'center', 800, "'Bricolage Grotesque', Arial, sans-serif", -1);
+        texto(CFG.umbral[i].corto, c.cx, HIST.base + 48, 24, '#C9C5BA', alfaHist, 'center', 600);
+      });
+    }
+
+    // Halos de los activos
+    var i, a, n = agentes.length;
+    ctx.fillStyle = 'rgb(242,69,46)';
+    for (i = 0; i < n; i++) {
+      a = agentes[i];
+      if (a.act !== 1 || etapa < 3) continue;
+      ctx.globalAlpha = 0.16 * a.alfa;
+      ctx.beginPath(); ctx.arc(a.x, a.y, a.r * 2.3, 0, 6.2832); ctx.fill();
+    }
+
+    // Puntos
+    for (i = 0; i < n; i++) {
+      a = agentes[i];
+      if (ahora >= a.desde) { a.x += (a.tx - a.x) * k; a.y += (a.ty - a.y) * k; }
+      a.r += (a.tr - a.r) * k; a.alfa += (a.talfa - a.alfa) * kc;
+      a.col[0] += (a.tcol[0] - a.col[0]) * kc; a.col[1] += (a.tcol[1] - a.col[1]) * kc; a.col[2] += (a.tcol[2] - a.col[2]) * kc;
+      ctx.globalAlpha = a.alfa;
+      ctx.fillStyle = 'rgb(' + (a.col[0] | 0) + ',' + (a.col[1] | 0) + ',' + (a.col[2] | 0) + ')';
+      ctx.beginPath(); ctx.arc(a.x, a.y, Math.max(0.1, a.r), 0, 6.2832); ctx.fill();
+    }
+
+    // Anillos al activarse
+    ctx.strokeStyle = 'rgb(242,69,46)'; ctx.lineWidth = 2;
+    anillos = anillos.filter(function (o) { return ahora - o.t < 0.9; });
+    anillos.forEach(function (o) {
+      var p = (ahora - o.t) / 0.9;
+      ctx.globalAlpha = 0.7 * (1 - p);
+      ctx.beginPath(); ctx.arc(o.a.x, o.a.y, o.a.r + 46 * p, 0, 6.2832); ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  // ------------------------------------------------------------------ Ciclo
+  var previo = performance.now(), activosMostrados = -1, totalMostrado = -1;
+  function ciclo(t) {
+    var dt = Math.min(0.1, (t - previo) / 1000); previo = t; ahora += dt;
+
+    // Llegada gradual de los puntos simulados
+    if (colaDemo.length) {
+      var cuantos = Math.max(1, Math.round(dt * 28 * (0.5 + Math.random())));
+      colaDemo.splice(0, cuantos).forEach(function (x) { agregar(x.id, x.d); });
+    }
+
+    while (agenda.length && agenda[0].t <= ahora) agenda.shift().fn();
+    if (sucio) disponer();
+    dibujar(dt);
+
+    var n = agentes.length;
+    if (n !== totalMostrado) {
+      totalMostrado = n;
+      $('n-entrada').textContent = n; $('n-sala').textContent = n; $('n-total').textContent = n;
+    }
+    if (etapa >= 3) {
+      var act = 0; for (var i = 0; i < n; i++) if (agentes[i].act === 1) act++;
+      if (act !== activosMostrados) { activosMostrados = act; $('n-activos').textContent = act; }
+    }
+    requestAnimationFrame(ciclo);
+  }
+
+  // ------------------------------------------------------------------ Controles
+  function pantallaCompleta() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+  }
+  addEventListener('keydown', function (e) {
+    var t = e.key;
+    if (t === 'ArrowRight' || t === 'PageDown' || t === ' ' || t === 'Enter') { e.preventDefault(); entrar(etapa + 1); }
+    else if (t === 'ArrowLeft' || t === 'PageUp') { e.preventDefault(); entrar(etapa - 1); }
+    else if (t === 'f' || t === 'F') pantallaCompleta();
+    else if (t === 'r' || t === 'R') entrar(etapa);
+    else if (t === 'd') { if (modoDemo) desactivarDemo(); else activarDemo(false); }
+    else if (t === 'D') { if (modoDemo) desactivarDemo(); else activarDemo(true); }
+    else if (t >= '1' && t <= '6') entrar(parseInt(t, 10) - 1);
+  });
+  $('sig').addEventListener('click', function () { entrar(etapa + 1); });
+  $('ant').addEventListener('click', function () { entrar(etapa - 1); });
+
+  $('url').textContent = CFG.urlCorta;
+  $('url-chica').textContent = CFG.urlCorta;
+  setTimeout(function () { $('ayuda').classList.add('oculta'); }, 9000);
+
+  entrar(0);
+  pintarEstado();
+  if (params.has('demo')) activarDemo(params.has('rapido'));
+  conectar();
+  requestAnimationFrame(ciclo);
+})();
+</script>
+</body>
+</html>
