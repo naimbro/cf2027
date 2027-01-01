@@ -35,7 +35,10 @@ reglas: `firebase deploy --only firestore:rules`.
 
 ## Simulación
 
-Primera versión. Cada persona se mueve cuando la proporción de gente que percibe moviéndose
+Lo que se simula es una movilización por la IA: la cuarta pregunta plantea que la IA deja sin
+trabajo a mucha gente y se convoca una manifestación, y los dos eventos son despidos masivos.
+
+Primera versión. Cada persona se suma cuando la proporción de gente que percibe moviéndose
 alcanza su umbral. En los eventos solo ve a sus vecinos del compás y necesita al menos dos
 (contagio complejo), así que no pasa nada. Con el articulador todos ven la cifra de la sala
 entera, amplificada, y parte la cascada. La amplificación se calibra sola con el mínimo que

@@ -78,18 +78,18 @@
 
   <section class="panel" data-etapa="umbrales">
     <p class="ceja">EL UMBRAL</p>
-    <h1 class="medio">¿Cuánta gente tendría que moverse antes que tú?</h1>
-    <p class="texto">La misma sala, ordenada por su respuesta.</p>
+    <h1 class="medio">¿Cuánta gente tendría que sumarse antes que tú?</h1>
+    <p class="texto">La IA deja sin trabajo a mucha gente y se convoca una manifestación. La misma sala, ordenada por su respuesta.</p>
   </section>
 
   <section class="panel" data-etapa="sim">
-    <p class="ceja" id="ceja-sim">UN EVENTO</p>
+    <p class="ceja" id="ceja-sim">UN DESPIDO MASIVO</p>
     <div class="palabras">
       <div class="palabra" id="w1">Nada.</div>
       <div class="palabra" id="w2">Nada.</div>
       <div class="palabra roja" id="w3">Todo.</div>
     </div>
-    <p class="marcador"><b id="n-activos">0</b> de <span id="n-total">0</span> se mueven</p>
+    <p class="marcador"><b id="n-activos">0</b> de <span id="n-total">0</span> se suman</p>
   </section>
 
   <div id="qr-chico"><img src="qr.svg" alt=""><span id="url-chica"></span></div>
@@ -416,7 +416,7 @@
     sim.chispas2 = ceros.slice(cuantas, cuantas * 2);
 
     var nombre = ETAPAS[etapa];
-    $('ceja-sim').textContent = nombre === 'evento1' ? 'UN EVENTO' : nombre === 'evento2' ? 'OTRO EVENTO' : 'ALGUIEN LO ARTICULA';
+    $('ceja-sim').textContent = nombre === 'evento1' ? 'UN DESPIDO MASIVO' : nombre === 'evento2' ? 'OTRO, MÁS GRANDE' : 'ALGUIEN LO ARTICULA';
     $('w1').classList.toggle('visible', nombre !== 'evento1');
     $('w2').classList.toggle('visible', nombre === 'articulador');
     $('w3').classList.remove('visible');
